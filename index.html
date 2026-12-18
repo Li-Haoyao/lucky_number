@@ -16,6 +16,9 @@ h1{font-size:clamp(30px,6vw,46px);margin:10px 0 8px}.subtitle{color:var(--muted)
 .ball{width:clamp(44px,9vw,66px);height:clamp(44px,9vw,66px);border-radius:50%;display:grid;place-items:center;font-weight:850;font-size:clamp(17px,3vw,23px);background:linear-gradient(145deg,#fff,#dce6f4);color:#15243a;box-shadow:0 5px 0 #9aa9bd,0 10px 22px #0004}
 .special-wrap{display:flex;justify-content:center}.ball.special{background:linear-gradient(145deg,#ffe69b,#e9a91e);color:#503400;box-shadow:0 5px 0 #a96f0a,0 10px 22px #0004}
 .result{background:#0e1727;border:1px solid #2a3a53;border-radius:18px;padding:24px 16px}
+ .mode-switch{display:flex;gap:10px;margin-bottom:20px}
+.mode-switch .mode{width:50%;margin:0;padding:12px 10px;background:#202d43;color:#c8d3e3;border:1px solid #354761;font-size:14px}
+.mode-switch .mode.active{background:#f4c34f;color:#352400;border-color:#f4c34f}
 button{width:100%;margin-top:28px;border:0;border-radius:14px;padding:17px 20px;background:linear-gradient(100deg,#f4c34f,#ffdf83);color:#352400;font-size:17px;font-weight:850;cursor:pointer;transition:transform .15s,filter .15s}
 button:hover{filter:brightness(1.07);transform:translateY(-2px)}button:active{transform:translateY(0)}button:disabled{opacity:.65;cursor:wait}
 .note{text-align:center;color:#8392a8;font-size:12px;margin:18px 0 0}
@@ -26,23 +29,61 @@ button:hover{filter:brightness(1.07);transform:translateY(-2px)}button:active{tr
 <main class="card">
   <div class="tag">LUCKY NUMBER GENERATOR</div>
   <h1>幸运号码生成器</h1>
-  <p class="subtitle">点击按钮，随机生成 6 个不重复的号码，以及 1 个特别号码。</p>
+  <p class="subtitle">选择玩法，点击按钮生成一组随机号码。</p>
+  <div class="section-title">选择模式</div>
+  <div class="mode-switch">
+    <button class="mode active" id="modeClassic" type="button">6/36 + 1/16</button>
+    <button class="mode" id="modeQixingcai" type="button">七星彩</button>
+  </div>
   <section class="result" aria-live="polite">
-    <div class="section-title">主号码 · 从 1–36 选出 6 个</div>
+    <div class="section-title" id="mainLabel">主号码 · 从 1–36 选出 6 个</div>
     <div class="balls" id="mainNumbers">
       <span class="ball">—</span><span class="ball">—</span><span class="ball">—</span>
       <span class="ball">—</span><span class="ball">—</span><span class="ball">—</span>
     </div>
-    <div class="section-title">特别号码 · 从 1–16 选出 1 个</div>
-    <div class="special-wrap"><span class="ball special" id="specialNumber">—</span></div>
+    <div id="specialArea">
+      <div class="section-title">特别号码 · 从 1–16 选出 1 个</div>
+      <div class="special-wrap"><span class="ball special" id="specialNumber">—</span></div>
+    </div>
   </section>
   <button id="generateButton" type="button">生成幸运号码</button>
-  <p class="note">每次生成均独立随机；主号码不会重复，并按从小到大排列。</p>
+  <p class="note" id="noteText">每次生成均独立随机；主号码不会重复，并按从小到大排列。</p>
 </main>
 <script>
 const mainContainer = document.getElementById("mainNumbers");
 const specialElement = document.getElementById("specialNumber");
 const button = document.getElementById("generateButton");
+const classicModeButton = document.getElementById("modeClassic");
+const qixingcaiModeButton = document.getElementById("modeQixingcai");
+const mainLabel = document.getElementById("mainLabel");
+const specialArea = document.getElementById("specialArea");
+const noteText = document.getElementById("noteText");
+let currentMode = "classic";
+
+function setMode(mode) {
+  currentMode = mode;
+  const isQixingcai = mode === "qixingcai";
+  classicModeButton.classList.toggle("active", !isQixingcai);
+  qixingcaiModeButton.classList.toggle("active", isQixingcai);
+  mainLabel.textContent = isQixingcai
+    ? "七星彩号码 · 7 位数字，每位 0–9"
+    : "主号码 · 从 1–36 选出 6 个";
+  specialArea.hidden = isQixingcai;
+  noteText.textContent = isQixingcai
+    ? "七星彩模式：生成 7 位数字，每一位均可为 0–9，允许重复。"
+    : "每次生成均独立随机；主号码不会重复，并按从小到大排列。";
+  mainContainer.replaceChildren(...Array.from(
+    {length: isQixingcai ? 7 : 6},
+    () => {
+      const ball = document.createElement("span");
+      ball.className = "ball";
+      ball.textContent = "—";
+      return ball;
+    }
+  ));
+  specialElement.textContent = "—";
+  button.textContent = isQixingcai ? "生成七星彩号码" : "生成幸运号码";
+}
 
 function randomInt(max) {
   const values = new Uint32Array(1);
@@ -67,25 +108,36 @@ function pickUniqueNumbers(count, max) {
 function generateNumbers() {
   button.disabled = true;
   button.textContent = "正在生成…";
-  const numbers = pickUniqueNumbers(6, 36);
-  const special = randomInt(16) + 1;
 
-  mainContainer.replaceChildren(...numbers.map(number => {
-    const ball = document.createElement("span");
-    ball.className = "ball pop";
-    ball.textContent = String(number).padStart(2, "0");
-    return ball;
-  }));
-
-  specialElement.textContent = String(special).padStart(2, "0");
-  specialElement.classList.remove("pop");
-  void specialElement.offsetWidth;
-  specialElement.classList.add("pop");
+  if (currentMode === "qixingcai") {
+    const digits = Array.from({length: 7}, () => randomInt(10));
+    mainContainer.replaceChildren(...digits.map(digit => {
+      const ball = document.createElement("span");
+      ball.className = "ball pop";
+      ball.textContent = String(digit);
+      return ball;
+    }));
+  } else {
+    const numbers = pickUniqueNumbers(6, 36);
+    const special = randomInt(16) + 1;
+    mainContainer.replaceChildren(...numbers.map(number => {
+      const ball = document.createElement("span");
+      ball.className = "ball pop";
+      ball.textContent = String(number).padStart(2, "0");
+      return ball;
+    }));
+    specialElement.textContent = String(special).padStart(2, "0");
+    specialElement.classList.remove("pop");
+    void specialElement.offsetWidth;
+    specialElement.classList.add("pop");
+  }
 
   button.textContent = "再生成一组";
   button.disabled = false;
 }
 
+classicModeButton.addEventListener("click", () => setMode("classic"));
+qixingcaiModeButton.addEventListener("click", () => setMode("qixingcai"));
 button.addEventListener("click", generateNumbers);
 </script>
 </body>
